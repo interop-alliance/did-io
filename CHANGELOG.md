@@ -1,6 +1,6 @@
 # @interop/did-io ChangeLog
 
-## 4.2.0 - TBD
+## 4.2.0 - 2026-09-28
 
 ### Added
 - Add the `DidResolverDriver` interface: the resolution half of a driver
