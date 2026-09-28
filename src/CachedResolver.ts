@@ -21,17 +21,13 @@ export interface DidGenerationResult {
   methodFor: ({ purpose }: { purpose: string }) => AbstractKeyPair
 }
 
-export interface DidMethodDriver {
+/**
+ * The resolution half of a DID method driver: all that `CachedResolver`
+ * needs to `get()` and `resolveDID()`. A resolve-only driver (one that cannot
+ * generate DIDs) implements just this.
+ */
+export interface DidResolverDriver {
   method: string
-
-  fromKeyPair: (
-    { verificationKeyPair, keyAgreementKeyPair }:
-    { verificationKeyPair?: AbstractKeyPair | IKeyPair, keyAgreementKeyPair?: AbstractKeyPair | IKeyPair }
-  ) => Promise<DidGenerationResult>
-
-  generate: (
-    options?: { [key: string]: unknown }
-  ) => Promise<DidGenerationResult>
 
   get: (
     options: { did?: IDID | string, url?: string, [key: string]: unknown }
@@ -46,6 +42,20 @@ export interface DidMethodDriver {
   resolveDID?: (
     options: { did: IDID | string } & IDIDResolutionOptions
   ) => Promise<IDIDResolutionResult>
+}
+
+/**
+ * A full DID method driver: resolution plus DID generation.
+ */
+export interface DidMethodDriver extends DidResolverDriver {
+  fromKeyPair: (
+    { verificationKeyPair, keyAgreementKeyPair }:
+    { verificationKeyPair?: AbstractKeyPair | IKeyPair, keyAgreementKeyPair?: AbstractKeyPair | IKeyPair }
+  ) => Promise<DidGenerationResult>
+
+  generate: (
+    options?: { [key: string]: unknown }
+  ) => Promise<DidGenerationResult>
 
   publicKeyToDidDoc: (
     { publicKeyDescription }: { publicKeyDescription: AbstractKeyPair | IKeyPair | IPublicKey }
@@ -66,7 +76,7 @@ export interface CachedResolverOptions {
 
 export class CachedResolver {
   _cache: { memoize: LruCache['memoize'] }
-  _methods: Map<string, DidMethodDriver>
+  _methods: Map<string, DidResolverDriver>
   /**
    * @param {object} [options={}] - Options hashmap.
    * @param {number} [options.max=100] - Max number of items in the cache.
@@ -92,7 +102,7 @@ export class CachedResolver {
     this._methods = new Map()
   }
 
-  use (driver: DidMethodDriver): void {
+  use (driver: DidResolverDriver): void {
     this._methods.set(driver.method, driver)
   }
 
@@ -156,7 +166,7 @@ export class CachedResolver {
     if (!did) {
       throw new TypeError('A string "did" parameter is required.')
     }
-    let driver: DidMethodDriver
+    let driver: DidResolverDriver
     try {
       driver = this._methodForDid(did)
     } catch (cause) {
@@ -220,16 +230,22 @@ export class CachedResolver {
       err.name = 'NotSupportedError'
       throw err
     }
+    if (!isGenerationDriver(driver)) {
+      const err = new Error(
+        `Driver for DID method "${method}" does not support generation.`)
+      err.name = 'NotSupportedError'
+      throw err
+    }
     return driver.generate(args)
   }
 
   /**
    * @param {string} did - DID uri.
    *
-   * @returns {DidMethodDriver} - DID Method driver.
+   * @returns {DidResolverDriver} - DID Method driver.
    * @private
    */
-  _methodForDid (did: IDID | string): DidMethodDriver {
+  _methodForDid (did: IDID | string): DidResolverDriver {
     const { prefix } = parseDid({ did })
     const method = this._methods.get(prefix)
     if (!method) {
@@ -239,4 +255,10 @@ export class CachedResolver {
     }
     return method
   }
+}
+
+function isGenerationDriver (
+  driver: DidResolverDriver
+): driver is DidMethodDriver {
+  return typeof (driver as Partial<DidMethodDriver>).generate === 'function'
 }

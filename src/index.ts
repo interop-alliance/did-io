@@ -7,6 +7,7 @@ export { CachedResolver } from './CachedResolver.js'
 export type {
   DidGenerationResult,
   DidMethodDriver,
+  DidResolverDriver,
   CachedResolverOptions
 } from './CachedResolver.js'
 

@@ -5,7 +5,7 @@ import { describe, it, beforeEach, expect, vi } from 'vitest'
 import type { IDidDocument } from '@interop/data-integrity-core'
 
 import { CachedResolver } from '../../src/index.js'
-import type { DidMethodDriver } from '../../src/index.js'
+import type { DidMethodDriver, DidResolverDriver } from '../../src/index.js'
 
 const MOCK_DID = 'did:ex:1234'
 const MOCK_DID_DOCUMENT = { id: MOCK_DID } as unknown as IDidDocument
@@ -23,6 +23,13 @@ function makeDriver (method = 'ex'): DidMethodDriver {
     publicKeyToDidDoc: vi.fn(),
     publicMethodFor: vi.fn()
   } as unknown as DidMethodDriver
+}
+
+function makeResolverDriver (method = 'ex'): DidResolverDriver {
+  return {
+    method,
+    get: vi.fn(async () => MOCK_DID_DOCUMENT)
+  }
 }
 
 function cacheOptions (resolver: CachedResolver): { ttl: number, max: number } {
@@ -61,6 +68,16 @@ describe('CachedResolver', () => {
       const driver = makeDriver('ex')
       resolver.use(driver)
       expect(resolver._methods.get('ex')).toBe(driver)
+    })
+
+    it('should register a resolve-only driver', async () => {
+      const resolver = new CachedResolver()
+      const driver = makeResolverDriver('ex')
+      resolver.use(driver)
+
+      const result = await resolver.get({ did: MOCK_DID })
+      expect(result).toEqual(MOCK_DID_DOCUMENT)
+      expect(driver.get).toHaveBeenCalledOnce()
     })
   })
 
@@ -119,6 +136,15 @@ describe('CachedResolver', () => {
       await expect(resolver.generate({ method: 'nope' }))
         .rejects.toThrow(/not found/)
       await expect(resolver.generate({ method: 'nope' }))
+        .rejects.toMatchObject({ name: 'NotSupportedError' })
+    })
+
+    it('should throw if the driver is resolve-only', async () => {
+      const resolver = new CachedResolver()
+      resolver.use(makeResolverDriver('ex'))
+      await expect(resolver.generate({ method: 'ex' }))
+        .rejects.toThrow(/does not support generation/)
+      await expect(resolver.generate({ method: 'ex' }))
         .rejects.toMatchObject({ name: 'NotSupportedError' })
     })
   })

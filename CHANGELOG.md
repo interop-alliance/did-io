@@ -1,5 +1,17 @@
 # @interop/did-io ChangeLog
 
+## 4.2.0 - TBD
+
+### Added
+- Add the `DidResolverDriver` interface: the resolution half of a driver
+  (`method`, `get`, optional `resolveDID`). `DidMethodDriver` now extends it
+  with the generation members.
+
+### Changed
+- `CachedResolver.use()` accepts a `DidResolverDriver`, so a resolve-only
+  driver registers without a cast. `CachedResolver.generate()` throws a
+  `NotSupportedError` when the registered driver cannot generate DIDs.
+
 ## 4.1.2 - 2026-09-25
 
 ### Changed
