@@ -1,6 +1,6 @@
 # @interop/did-io ChangeLog
 
-## 4.2.2 - TBD
+## 4.2.2 - 2026-10-12
 
 ### Changed
 - Fix lockfile.
