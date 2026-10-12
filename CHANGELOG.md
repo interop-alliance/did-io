@@ -1,6 +1,6 @@
 # @interop/did-io ChangeLog
 
-## 4.2.1 - TBD
+## 4.2.1 - 2026-10-12
 
 ### Changed
 - Update to latest `@interop/data-integrity-core@8.9.0` (verification method error).
