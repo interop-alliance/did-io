@@ -4,7 +4,11 @@
 import { parseDid } from './did-io.js'
 import type { IKeyMap } from './did-io.js'
 import { LruCache } from '@interop/lru-memoize'
-import { DIDResolutionError } from '@interop/data-integrity-core'
+import {
+  DIDResolutionError,
+  isDIDResolutionError,
+  toDIDResolutionResult
+} from '@interop/data-integrity-core'
 import type {
   AbstractKeyPair,
   IDID,
@@ -29,9 +33,11 @@ export interface DidGenerationResult {
 export interface DidResolverDriver {
   method: string
 
-  get: (
-    options: { did?: IDID | string, url?: string, [key: string]: unknown }
-  ) => Promise<IDIDDocument | IPublicKey>
+  get: (options: {
+    did?: IDID | string
+    url?: string
+    [key: string]: unknown
+  }) => Promise<IDIDDocument | IPublicKey>
 
   /**
    * Optional spec-shaped resolution: returns a DID Resolution Result envelope
@@ -48,22 +54,31 @@ export interface DidResolverDriver {
  * A full DID method driver: resolution plus DID generation.
  */
 export interface DidMethodDriver extends DidResolverDriver {
-  fromKeyPair: (
-    { verificationKeyPair, keyAgreementKeyPair }:
-    { verificationKeyPair?: AbstractKeyPair | IKeyPair, keyAgreementKeyPair?: AbstractKeyPair | IKeyPair }
-  ) => Promise<DidGenerationResult>
+  fromKeyPair: ({
+    verificationKeyPair,
+    keyAgreementKeyPair
+  }: {
+    verificationKeyPair?: AbstractKeyPair | IKeyPair
+    keyAgreementKeyPair?: AbstractKeyPair | IKeyPair
+  }) => Promise<DidGenerationResult>
 
-  generate: (
-    options?: { [key: string]: unknown }
-  ) => Promise<DidGenerationResult>
+  generate: (options?: {
+    [key: string]: unknown
+  }) => Promise<DidGenerationResult>
 
-  publicKeyToDidDoc: (
-    { publicKeyDescription }: { publicKeyDescription: AbstractKeyPair | IKeyPair | IPublicKey }
-  ) => Promise<{ didDocument: IDIDDocument }>
+  publicKeyToDidDoc: ({
+    publicKeyDescription
+  }: {
+    publicKeyDescription: AbstractKeyPair | IKeyPair | IPublicKey
+  }) => Promise<{ didDocument: IDIDDocument }>
 
-  publicMethodFor: (
-    { didDocument, purpose }: { didDocument: IDIDDocument, purpose: string }
-  ) => IPublicKey
+  publicMethodFor: ({
+    didDocument,
+    purpose
+  }: {
+    didDocument: IDIDDocument
+    purpose: string
+  }) => IPublicKey
 }
 
 export interface CachedResolverOptions {
@@ -91,18 +106,25 @@ export class CachedResolver {
    *   settings, or uses a different compatible cache implementation.
    * @param {object} [options.cacheOptions] - Additional `lru-cache` options.
    */
-  constructor ({
-    max = 100, ttl = 5000, updateAgeOnGet = false, cache,
+  constructor({
+    max = 100,
+    ttl = 5000,
+    updateAgeOnGet = false,
+    cache,
     ...cacheOptions
   }: CachedResolverOptions = {}) {
-    this._cache = cache ?? new LruCache(
-      { max, ttl, updateAgeOnGet, ...cacheOptions } as
-        ConstructorParameters<typeof LruCache>[0]
-    )
+    this._cache =
+      cache ??
+      new LruCache({
+        max,
+        ttl,
+        updateAgeOnGet,
+        ...cacheOptions
+      } as ConstructorParameters<typeof LruCache>[0])
     this._methods = new Map()
   }
 
-  use (driver: DidResolverDriver): void {
+  use(driver: DidResolverDriver): void {
     this._methods.set(driver.method, driver)
   }
 
@@ -121,10 +143,15 @@ export class CachedResolver {
    * @returns {Promise<IDIDDocument|IPublicKey>} Resolves with fetched DID
    *   Document or public key node.
    */
-  async get (
-    { did, url, ...getOptions }:
-    { did?: IDID | string, url?: string, [key: string]: unknown }
-  ): Promise<IDIDDocument | IPublicKey> {
+  async get({
+    did,
+    url,
+    ...getOptions
+  }: {
+    did?: IDID | string
+    url?: string
+    [key: string]: unknown
+  }): Promise<IDIDDocument | IPublicKey> {
     const didOrUrl = did ?? url
     if (!didOrUrl) {
       throw new TypeError('A string "did" or "url" parameter is required.')
@@ -160,9 +187,12 @@ export class CachedResolver {
    *   result envelope; on failure, `didDocument` is `null` and the reason is
    *   in `didResolutionMetadata`.
    */
-  async resolveDID (
-    { did, ...options }: { did: IDID | string } & IDIDResolutionOptions
-  ): Promise<IDIDResolutionResult> {
+  async resolveDID({
+    did,
+    ...options
+  }: {
+    did: IDID | string
+  } & IDIDResolutionOptions): Promise<IDIDResolutionResult> {
     if (!did) {
       throw new TypeError('A string "did" parameter is required.')
     }
@@ -188,15 +218,15 @@ export class CachedResolver {
       })
     }
     try {
-      const didDocument = await this.get({ did, ...options }) as IDIDDocument
+      const didDocument = (await this.get({ did, ...options })) as IDIDDocument
       return {
         didResolutionMetadata: {},
         didDocument,
         didDocumentMetadata: {}
       }
     } catch (cause) {
-      if (cause instanceof DIDResolutionError) {
-        return cause.toResolutionResult()
+      if (isDIDResolutionError(cause)) {
+        return toDIDResolutionResult(cause)
       }
       const detail = cause instanceof Error ? cause.message : String(cause)
       return new DIDResolutionError(detail, {
@@ -221,9 +251,13 @@ export class CachedResolver {
    *
    * @returns {Promise<DidGenerationResult>}
    */
-  async generate (
-    { method, ...args }: { method: string, [key: string]: unknown }
-  ): Promise<DidGenerationResult> {
+  async generate({
+    method,
+    ...args
+  }: {
+    method: string
+    [key: string]: unknown
+  }): Promise<DidGenerationResult> {
     const driver = this._methods.get(method)
     if (!driver) {
       const err = new Error(`Driver for DID method "${method}" not found.`)
@@ -232,7 +266,8 @@ export class CachedResolver {
     }
     if (!isGenerationDriver(driver)) {
       const err = new Error(
-        `Driver for DID method "${method}" does not support generation.`)
+        `Driver for DID method "${method}" does not support generation.`
+      )
       err.name = 'NotSupportedError'
       throw err
     }
@@ -245,7 +280,7 @@ export class CachedResolver {
    * @returns {DidResolverDriver} - DID Method driver.
    * @private
    */
-  _methodForDid (did: IDID | string): DidResolverDriver {
+  _methodForDid(did: IDID | string): DidResolverDriver {
     const { prefix } = parseDid({ did })
     const method = this._methods.get(prefix)
     if (!method) {
@@ -257,7 +292,7 @@ export class CachedResolver {
   }
 }
 
-function isGenerationDriver (
+function isGenerationDriver(
   driver: DidResolverDriver
 ): driver is DidMethodDriver {
   return typeof (driver as Partial<DidMethodDriver>).generate === 'function'

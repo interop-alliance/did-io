@@ -2,7 +2,11 @@
  * Copyright (c) 2021 Digital Bazaar, Inc. All rights reserved.
  */
 import { describe, it, beforeEach, expect, vi } from 'vitest'
-import type { IDidDocument } from '@interop/data-integrity-core'
+import { DIDResolutionError } from '@interop/data-integrity-core'
+import type {
+  IDidDocument,
+  IDIDResolutionResult
+} from '@interop/data-integrity-core'
 
 import { CachedResolver } from '../../src/index.js'
 import type { DidMethodDriver, DidResolverDriver } from '../../src/index.js'
@@ -10,7 +14,7 @@ import type { DidMethodDriver, DidResolverDriver } from '../../src/index.js'
 const MOCK_DID = 'did:ex:1234'
 const MOCK_DID_DOCUMENT = { id: MOCK_DID } as unknown as IDidDocument
 
-function makeDriver (method = 'ex'): DidMethodDriver {
+function makeDriver(method = 'ex'): DidMethodDriver {
   return {
     method,
     fromKeyPair: vi.fn(),
@@ -25,17 +29,31 @@ function makeDriver (method = 'ex'): DidMethodDriver {
   } as unknown as DidMethodDriver
 }
 
-function makeResolverDriver (method = 'ex'): DidResolverDriver {
+function makeResolverDriver(method = 'ex'): DidResolverDriver {
   return {
     method,
     get: vi.fn(async () => MOCK_DID_DOCUMENT)
   }
 }
 
-function cacheOptions (resolver: CachedResolver): { ttl: number, max: number } {
-  return (resolver._cache as unknown as {
-    options: { ttl: number, max: number }
-  }).options
+async function resolveWithThrow(
+  resolver: CachedResolver,
+  error: unknown
+): Promise<IDIDResolutionResult> {
+  const driver = makeResolverDriver()
+  driver.get = vi.fn(async () => {
+    throw error
+  })
+  resolver.use(driver)
+  return await resolver.resolveDID({ did: MOCK_DID })
+}
+
+function cacheOptions(resolver: CachedResolver): { ttl: number; max: number } {
+  return (
+    resolver._cache as unknown as {
+      options: { ttl: number; max: number }
+    }
+  ).options
 }
 
 describe('CachedResolver', () => {
@@ -113,10 +131,90 @@ describe('CachedResolver', () => {
     })
 
     it('should throw if no driver is registered for the method', async () => {
-      await expect(resolver.get({ did: 'did:nope:1234' }))
-        .rejects.toThrow(/not found/)
-      await expect(resolver.get({ did: 'did:nope:1234' }))
-        .rejects.toMatchObject({ name: 'NotSupportedError' })
+      await expect(resolver.get({ did: 'did:nope:1234' })).rejects.toThrow(
+        /not found/
+      )
+      await expect(
+        resolver.get({ did: 'did:nope:1234' })
+      ).rejects.toMatchObject({ name: 'NotSupportedError' })
+    })
+  })
+
+  describe('resolveDID()', () => {
+    let resolver: CachedResolver
+
+    beforeEach(() => {
+      resolver = new CachedResolver()
+    })
+
+    it('should wrap the get() result in a resolution envelope', async () => {
+      resolver.use(makeResolverDriver())
+      const result = await resolver.resolveDID({ did: MOCK_DID })
+      expect(result.didDocument).toEqual(MOCK_DID_DOCUMENT)
+      expect(result.didResolutionMetadata).toEqual({})
+    })
+
+    it('should delegate to the driver resolveDID() when present', async () => {
+      const envelope = {
+        didResolutionMetadata: {},
+        didDocument: MOCK_DID_DOCUMENT,
+        didDocumentMetadata: { custom: true }
+      }
+      const driver: DidResolverDriver = {
+        ...makeResolverDriver(),
+        resolveDID: vi.fn(async () => envelope)
+      }
+      resolver.use(driver)
+      expect(await resolver.resolveDID({ did: MOCK_DID })).toEqual(envelope)
+      expect(driver.get).not.toHaveBeenCalled()
+    })
+
+    it('should report methodNotSupported for an unregistered method', async () => {
+      const result = await resolver.resolveDID({ did: MOCK_DID })
+      expect(result.didDocument).toBeNull()
+      expect(result.didResolutionMetadata.error).toBe('methodNotSupported')
+    })
+
+    it('should throw if did is missing', async () => {
+      await expect(resolver.resolveDID({ did: '' })).rejects.toThrow(TypeError)
+    })
+
+    it('should map a thrown DIDResolutionError to its code', async () => {
+      const result = await resolveWithThrow(
+        resolver,
+        new DIDResolutionError('Not found.', { code: 'notFound' })
+      )
+      expect(result.didDocument).toBeNull()
+      expect(result.didResolutionMetadata.error).toBe('notFound')
+    })
+
+    it('should recognize a DIDResolutionError from another package copy', async () => {
+      // Stands in for an instance of a duplicated
+      // `@interop/data-integrity-core` copy or an error re-created across a
+      // realm boundary: same name and code, but not `instanceof` the local
+      // class and without a `toResolutionResult()` method.
+      class ForeignDIDResolutionError extends Error {
+        name = 'DIDResolutionError'
+        code = 'notFound'
+        problemDetails = {
+          type: 'https://www.w3.org/ns/did#NOT_FOUND',
+          title: 'The DID was not found.'
+        }
+      }
+      const foreign = new ForeignDIDResolutionError('Not found.')
+      const result = await resolveWithThrow(resolver, foreign)
+      expect(result.didDocument).toBeNull()
+      expect(result.didResolutionMetadata.error).toBe('notFound')
+      expect(result.didResolutionMetadata.problemDetails).toEqual(
+        foreign.problemDetails
+      )
+    })
+
+    it('should classify any other error as internalError', async () => {
+      const result = await resolveWithThrow(resolver, new Error('boom'))
+      expect(result.didDocument).toBeNull()
+      expect(result.didResolutionMetadata.error).toBe('internalError')
+      expect(result.didResolutionMetadata.problemDetails?.detail).toBe('boom')
     })
   })
 
@@ -133,19 +231,23 @@ describe('CachedResolver', () => {
 
     it('should throw if no driver is registered for the method', async () => {
       const resolver = new CachedResolver()
-      await expect(resolver.generate({ method: 'nope' }))
-        .rejects.toThrow(/not found/)
-      await expect(resolver.generate({ method: 'nope' }))
-        .rejects.toMatchObject({ name: 'NotSupportedError' })
+      await expect(resolver.generate({ method: 'nope' })).rejects.toThrow(
+        /not found/
+      )
+      await expect(resolver.generate({ method: 'nope' })).rejects.toMatchObject(
+        { name: 'NotSupportedError' }
+      )
     })
 
     it('should throw if the driver is resolve-only', async () => {
       const resolver = new CachedResolver()
       resolver.use(makeResolverDriver('ex'))
-      await expect(resolver.generate({ method: 'ex' }))
-        .rejects.toThrow(/does not support generation/)
-      await expect(resolver.generate({ method: 'ex' }))
-        .rejects.toMatchObject({ name: 'NotSupportedError' })
+      await expect(resolver.generate({ method: 'ex' })).rejects.toThrow(
+        /does not support generation/
+      )
+      await expect(resolver.generate({ method: 'ex' })).rejects.toMatchObject({
+        name: 'NotSupportedError'
+      })
     })
   })
 })

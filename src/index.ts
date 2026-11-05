@@ -11,4 +11,5 @@ export type {
   CachedResolverOptions
 } from './CachedResolver.js'
 
-export { VERIFICATION_RELATIONSHIPS } from './constants.js'
+export { VERIFICATION_RELATIONSHIPS, contextsBySuite } from './constants.js'
+export { deepClone } from './util.js'

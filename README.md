@@ -54,6 +54,7 @@ To install as a dependency in another project, add this to your `package.json`:
 * [`did:v1`](https://github.com/veres-one/did-veres-one)
 * [`did:key`](https://github.com/digitalbazaar/did-method-key)
 * [`did:web`](https://github.com/interop-alliance/did-web-resolver)
+* [`did:peer`](https://github.com/interop-alliance/did-method-peer) (numalgo 4)
 
 ### Using the CachedResolver to `get()` DID documents and keys
 

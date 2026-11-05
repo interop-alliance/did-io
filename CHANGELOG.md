@@ -1,5 +1,21 @@
 # @interop/did-io ChangeLog
 
+## 4.3.0 - TBD
+
+### Added
+- `contextsBySuite`: verification method `type` to `@context` URL table,
+  previously a private copy in each DID method driver.
+- `deepClone()`: plain-JSON deep copy via `structuredClone`.
+
+### Changed
+- `CachedResolver.resolveDID()` maps a thrown `DIDResolutionError` with
+  `isDIDResolutionError()` and `toDIDResolutionResult()` from
+  `@interop/data-integrity-core` 8.11.0, so an instance from a duplicated
+  package copy is reported by its `code`.
+- `@interop/data-integrity-core` is a peer dependency rather than a regular
+  dependency, so a consumer and its DID drivers share one copy of the error
+  classes and interfaces.
+
 ## 4.2.2 - 2026-10-12
 
 ### Changed

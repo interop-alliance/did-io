@@ -33,8 +33,15 @@ export type IKeyMap = Map<string, AbstractKeyPair>
  *
  * @returns {boolean} Returns whether a method id is authorized for purpose.
  */
-export function approvesMethodFor (
-  { doc, methodId, purpose }: { doc: IDIDDocument, methodId: string, purpose: string }): boolean {
+export function approvesMethodFor({
+  doc,
+  methodId,
+  purpose
+}: {
+  doc: IDIDDocument
+  methodId: string
+  purpose: string
+}): boolean {
   if (!(methodId && purpose)) {
     throw new Error('A method id and purpose is required.')
   }
@@ -45,8 +52,10 @@ export function approvesMethodFor (
   const methods = _methodsForPurpose({ doc, purpose })
 
   return methods.some(method => {
-    return (typeof method === 'string' && method === methodId) ||
+    return (
+      (typeof method === 'string' && method === methodId) ||
       (typeof method === 'object' && method.id === methodId)
+    )
   })
 }
 
@@ -89,10 +98,15 @@ export function approvesMethodFor (
  *
  * @returns {object} Returns the verification method, or undefined if not found.
  */
-export function findVerificationMethod (
-  { doc, methodId, purpose }:
-  { doc: IDIDDocument, methodId?: string, purpose?: string }
-): IVerificationMethodEntry | undefined {
+export function findVerificationMethod({
+  doc,
+  methodId,
+  purpose
+}: {
+  doc: IDIDDocument
+  methodId?: string
+  purpose?: string
+}): IVerificationMethodEntry | undefined {
   if (!doc) {
     throw new TypeError('A DID Document is required.')
   }
@@ -123,9 +137,13 @@ export function findVerificationMethod (
  *
  * @returns {object} Returns the verification method.
  */
-export function _methodById (
-  { doc, methodId }: { doc: IDIDDocument, methodId: string }
-): IVerificationMethodEntry | undefined {
+export function _methodById({
+  doc,
+  methodId
+}: {
+  doc: IDIDDocument
+  methodId: string
+}): IVerificationMethodEntry | undefined {
   let result
 
   // First, check the 'verificationMethod' bucket, see if it's listed there
@@ -135,8 +153,10 @@ export function _methodById (
       ? doc.verificationMethod
       : [doc.verificationMethod]
     result = unlistedPurposeMethods.find((method: IVerificationMethodEntry) => {
-      return (typeof method === 'string' && method === methodId) ||
+      return (
+        (typeof method === 'string' && method === methodId) ||
         (typeof method === 'object' && method.id === methodId)
+      )
     })
     if (result) {
       return result
@@ -171,14 +191,22 @@ export function _methodById (
  *
  * @returns {IVerificationMethodEntry[]} The methods for that purpose (empty if none).
  */
-function _methodsForPurpose (
-  { doc, purpose }: { doc: IDIDDocument, purpose?: string }
-): IVerificationMethodEntry[] {
+function _methodsForPurpose({
+  doc,
+  purpose
+}: {
+  doc: IDIDDocument
+  purpose?: string
+}): IVerificationMethodEntry[] {
   if (!purpose) {
     return []
   }
-  const value = (doc as unknown as
-    Record<string, IVerificationMethodEntry | IVerificationMethodEntry[] | undefined>)[purpose]
+  const value = (
+    doc as unknown as Record<
+      string,
+      IVerificationMethodEntry | IVerificationMethodEntry[] | undefined
+    >
+  )[purpose]
   if (value == null) {
     return []
   }
@@ -196,7 +224,7 @@ function _methodsForPurpose (
  *
  * @returns {{prefix: string}} Returns the method prefix (without `did:`).
  */
-export function parseDid ({ did }: { did: IDID | string }): { prefix: string } {
+export function parseDid({ did }: { did: IDID | string }): { prefix: string } {
   if (!did) {
     throw new TypeError('DID cannot be empty.')
   }

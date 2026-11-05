@@ -38,11 +38,14 @@
   "types": "dist/index.d.ts",
   "sideEffects": false,
   "dependencies": {
-    "@interop/data-integrity-core": "^8.9.0",
     "@interop/lru-memoize": "^4.0.3"
+  },
+  "peerDependencies": {
+    "@interop/data-integrity-core": "^8.11.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@interop/data-integrity-core": "^8.11.0",
     "@playwright/test": "^1.60.0",
     "@types/node": "^25.9.1",
     "@vitest/coverage-v8": "^4.1.7",

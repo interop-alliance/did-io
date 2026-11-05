@@ -51,10 +51,12 @@ describe('didIo utility functions', () => {
         assertionMethod: []
       } as unknown as IDidDocument
 
-      expect(findVerificationMethod({ doc, purpose: 'assertionMethod' }))
-        .toBeUndefined()
-      expect(findVerificationMethod({ doc, purpose: 'capabilityInvocation' }))
-        .toBeUndefined()
+      expect(
+        findVerificationMethod({ doc, purpose: 'assertionMethod' })
+      ).toBeUndefined()
+      expect(
+        findVerificationMethod({ doc, purpose: 'capabilityInvocation' })
+      ).toBeUndefined()
     })
 
     it('should find by id in verificationMethod', () => {
@@ -136,7 +138,9 @@ describe('didIo utility functions', () => {
       } as unknown as IDidDocument
 
       const result = approvesMethodFor({
-        doc, methodId: key.id, purpose: 'authentication'
+        doc,
+        methodId: key.id,
+        purpose: 'authentication'
       })
       expect(result).toBe(false)
     })
@@ -147,14 +151,22 @@ describe('didIo utility functions', () => {
         verificationMethod: [key]
       } as unknown as IDidDocument & { assertionMethod?: string[] }
 
-      expect(approvesMethodFor({
-        doc, methodId: key.id, purpose: 'authentication'
-      })).toBe(false)
+      expect(
+        approvesMethodFor({
+          doc,
+          methodId: key.id,
+          purpose: 'authentication'
+        })
+      ).toBe(false)
 
       doc.assertionMethod = [key.id]
-      expect(approvesMethodFor({
-        doc, methodId: key.id, purpose: 'authentication'
-      })).toBe(false)
+      expect(
+        approvesMethodFor({
+          doc,
+          methodId: key.id,
+          purpose: 'authentication'
+        })
+      ).toBe(false)
     })
 
     it('should return true if method is approved (referenced)', () => {
@@ -164,9 +176,13 @@ describe('didIo utility functions', () => {
         authentication: [key.id]
       } as unknown as IDidDocument
 
-      expect(approvesMethodFor({
-        doc, methodId: key.id, purpose: 'authentication'
-      })).toBe(true)
+      expect(
+        approvesMethodFor({
+          doc,
+          methodId: key.id,
+          purpose: 'authentication'
+        })
+      ).toBe(true)
     })
   })
 })
