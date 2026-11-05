@@ -1,6 +1,6 @@
 # @interop/did-io ChangeLog
 
-## 4.3.0 - TBD
+## 4.3.0 - 2026-11-05
 
 ### Added
 - `contextsBySuite`: verification method `type` to `@context` URL table,
